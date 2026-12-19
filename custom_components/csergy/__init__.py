@@ -11,6 +11,7 @@ from homeassistant.core import callback
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
 from homeassistant.const import Platform
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, LISTENER, POLL_SECONDS
@@ -18,6 +19,7 @@ from .control import control
 from .extended import details
 from .protocol import DISCOVERY_PORT, PORT, Panel, ProtocolError, local_host, panel_id
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _LOGGER = logging.getLogger(__name__)
 
 
