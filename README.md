@@ -1,0 +1,110 @@
+# CSERGY Inverter for Home Assistant
+
+Monitor CSERGY inverters over your local network. Each compatible CS-MB-PANEL appears as one device with a power flow diagram, battery readings and optional administrator controls. Data refreshes every 30 seconds. No MQTT broker, YAML configuration or vendor cloud account is needed.
+
+<!-- ha-marketplace:exclude-start -->
+
+[![Open CSERGY in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mcmrzy&repository=ha-csergy&category=integration)
+
+[在 HA Marketplace 中安装](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mcmrzy&repository=ha-csergy&category=integration) · [中文说明](#中文说明)
+
+In Home Assistant 2026.11 or newer, follow the button above. Accept the community content notice and connect GitHub if prompted. Choose **Integration** if asked for the repository type, then install. For a manual repository link use [mcmrzy/ha-csergy](https://github.com/mcmrzy/ha-csergy). On earlier releases with HACS, [open the repository in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=mcmrzy&repository=ha-csergy&category=integration). Restart Home Assistant if requested.
+
+<!-- ha-marketplace:exclude-end -->
+
+![Power flow with simulated readings](https://raw.githubusercontent.com/mcmrzy/ha-csergy/main/docs/home.png)
+
+## Connect a panel
+
+1. In the panel's auxiliary settings, enable **Home Assistant** and save. Check that the panel shows an IPv4 address and a six-character ID.
+2. [Add the CSERGY integration](https://my.home-assistant.io/redirect/config_flow/?domain=csergy) once. Keep **CSERGY · LAN** enabled for discovery.
+3. In **Settings → Devices & services** wait about 15 seconds, check the discovered ID against your panel and confirm. For a second inverter, repeat steps 1 and 3. If discovery is unavailable, add CSERGY again and enter the panel IP.
+4. Open **CSERGY Inverter** in the sidebar. Choose the device at the top. Select a reading to view its Home Assistant history.
+
+Use a trusted IPv4 LAN. Broadcast discovery uses UDP 39502 and panel reads use UDP 502. For virtual machines use a bridged network adapter. Do not expose either port to the internet. Telemetry is unencrypted. Panel firmware 0.6.79 supports the overview, 0.6.82 adds battery monitoring and quick controls, and 0.6.83 adds the full settings catalog. Model and operating limits apply. This integration does not install panel firmware.
+
+## Optional controls
+
+Monitoring does not need a key. Only administrators can pair and control. Press Up and confirm on the panel's Home Assistant screen to display a key. Enter both lines in order under **Settings → Control access** on the inverter page. To revoke access, press Down and confirm on the physical panel. Protect the panel, Home Assistant configuration and backups. Use HTTPS for Home Assistant.
+
+The settings catalog covers 54 inverter parameters in eight groups. Battery monitoring is read-only. BMS link settings change the inverter's communication parameters. Verify the connected loads, battery specifications and operating conditions before changing settings. Switching off AC output can interrupt power. Acknowledgement alone does not confirm the new state. If the result is uncertain, check the device before trying again.
+
+Tested with Home Assistant Core 2026.12.2 and a simulated panel. The screenshots use sample data. Hardware control has not been verified on a physical inverter. [Report an issue](https://github.com/mcmrzy/ha-csergy/issues) with versions and symptoms. Never include pairing keys or private network details.
+
+![Inverter settings with simulated readings](https://raw.githubusercontent.com/mcmrzy/ha-csergy/main/docs/settings.png)
+
+## 中文说明
+
+每台逆变器在 Home Assistant 中对应一台设备。添加后，打开侧边栏的 **CSERGY 逆变器**（英文为 **CSERGY Inverter**），切换「能量流」「BMS 监测」「逆变器设置」。有多台设备时，在右上角切换。面板统一版 0.6.83 支持完整参数。0.6.82 可用能量流、BMS 监测和常用控制，0.6.79 的原有只读接口可用于能量流。无需编辑 YAML、配置 MQTT 或绑定云端账号。
+
+## 看懂能量流
+
+能量流使用面板首页的原版 Logo、逆变器图和深浅配色，背景增加了点阵和细波纹。左上是电网，左下是光伏，右上是负载，右下是电池。青色方点沿功率方向移动。彩色上弧表示该支路有功率或电流，并不表示额定功率占比。零功率和缺失数据都停止流动，零值显示 0，缺失显示横线。电池功率按同一轮读取的电压与电流相乘估算，图中用 ≈ 标记。电量采用逆变器上报值。
+
+点图标或读数可打开 HA 的实体详情，有历史记录时可以查看趋势。后台保留 10 个实体供历史和自动化使用，新装时默认从自动概览隐藏。已有仪表盘、实体 ID、用户名称和可见性设置保持原样。HA 标准设备页仍可管理各实体，整机视图位于独立侧边栏页面。
+
+手动安装的用户从旧版本升级时更新整个 `custom_components/csergy` 文件夹，包含 `inverter.js`、`inverter.png`、`brand.png` 和 `brand-light.png`，重启 HA 并刷新浏览器。保留原集成和设备。仅使用能量流可以继续沿用旧面板固件。
+
+## BMS 监测
+
+面板接入电池 BMS 后，页面按协议显示电量、健康度、电压、电流、温度、循环次数、允许充电电流、告警和保护状态。单体电压最多显示 32 节，标出最高值、最低值及压差。柱状图纵轴按本轮单体电压范围缩放，单位为 mV。缺失或过期的数据用横线表示。无单体明细时不会把电池组电压平分到各节。协议未提供的数据保持空缺。这里仅监测，不提供 BMS 写入或充放电开关。
+
+## 首次授权控制
+
+仅查看数据无需配对。控制仅限 HA 管理员。请在可信局域网使用，并通过 HTTPS 访问 HA。请保护 HA 配置、备份和面板，控制密码会保存在面板和 HA 配置条目中。六位识别码仅用于核对设备。
+
+1. 在面板「辅助设置 → Home Assistant」开启服务，等到出现 IP。按上键，按确认，查看两行各 16 位的控制密码。密码显示约 60 秒。需要再次查看时可重复此步骤。
+2. 在 HA 侧边栏「CSERGY 逆变器」选中同一台机器，进入「逆变器设置」，按顺序输入两行密码，点「验证并配对」。密码不会作为实体属性显示。
+3. 点击开机、关机或工作模式，或者选电流档位后点「应用电流」。确认框会显示设备和目标操作。关机可能中断负载供电。请先确认现场允许操作。
+4. 撤销时，在面板同一页面按下键再确认删除控制密码。下次生成的是新密码，在 HA 里点「重新配对」。单独关闭 HA 服务会停用网络接口，保留密码。转交设备前请先删除密码。
+
+**开关机**控制逆变器交流输出，按输出电压变化和稳定采样确认。**工作模式**对应输出优先级，选项按机型显示。**充电电流**对应逆变器最大总充电电流，和电池实时电流、仅市电充电电流是不同的量。只提供机型允许且不超过 BMS 授权上限的档位。没有新鲜的充电许可、限流或告警数据，或电池报告告警和保护时，充电调节不可用。
+
+只有设备独立回读匹配才显示「设备回读已确认」。3KU 支持最大总充电电流设定值回读，其他机型可能只有协议应答。若提示仅应答、回读不符或结果未知，请先在设备上核实。集成只提交一次指令，丢失应答后只查询执行结果。后台按 30 秒间隔读取，操作结束会额外刷新。
+
+## 查看和修改完整参数
+
+打开「逆变器设置」，电脑从左侧选组，手机点顶部的「常用设置」下拉框。常用设置保留开关机、工作模式和最大总充电电流。完整目录与面板共用同一套参数定义，合计 54 项。
+
+| 分组 | 项数 | 主要内容 |
+| --- | ---: | --- |
+| 输出与模式 | 7 | 电压、频率、输出及充电优先级、输入范围、市电上下限 |
+| 充电与电池 | 16 | 充放电电流、电池类型、恒压、浮充、保护点、切换电压与 SOC |
+| 均衡充电 | 6 | 启用、均衡电压、时长、延时、间隔、立即均衡 |
+| 发电机 | 4 | 启用、额定功率、最大功率、消除告警 |
+| BMS 通信 | 2 | 逆变器侧电池协议和地址，电池本身只读 |
+| 系统功能 | 13 | 远程开关机、重启、旁路、节能、告警、静音和温度降额等 |
+| 并机设置 | 3 | 模式、序号、无电池运行 |
+| 双路输出 | 3 | 截止电压、时间、截止 SOC |
+
+1. 管理员配对后，点一项读取当前值和可选范围。参数按需读取，不会每轮请求全部 54 项。可编辑范围由面板根据机型、运行状态和电池类型决定。只读、暂时锁定和不支持的项目会显示原因。
+2. 选择新值或输入分钟数，点「应用」，核对设备和改变前后的值，再确认。设置供电、保护、充电和并机参数前，请先核对设备规格和现场条件。变更逆变器侧的 BMS 协议或地址可能中断与电池的通信。
+3. 提交前会再次读取参数。若原值、设备上下文或允许范围已改变，操作会被拦截。设置页标注「参考值」时，请以设备实际读数为准。缺少独立读数时显示横线。操作后可重新展开查看。
+
+## 首次接入
+
+<!-- ha-marketplace:exclude-start -->
+
+使用 HA 2026.11 及以上版本的管理员可以点击[在 Marketplace 中打开 CSERGY](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mcmrzy&repository=ha-csergy&category=integration)。按提示确认社区内容、连接 GitHub 并安装。也可在「设置 → Marketplace」从链接添加 `https://github.com/mcmrzy/ha-csergy`，类型选「集成」。如果出现重启提示，按提示重启 HA。
+
+<!-- ha-marketplace:exclude-end -->
+
+1. 面板进入「辅助设置 → Home Assistant」，开启并保存，查看 IP 和六位识别码。
+2. [添加 CSERGY 集成](https://my.home-assistant.io/redirect/config_flow/?domain=csergy)，提交一次以启用局域网发现。保留 **CSERGY · LAN**。
+3. 打开 HA「设置 → 设备与服务」，等待约 15 秒。在「已发现」中核对识别码和 IP，确认添加。第二台面板只需重复步骤 1 和 3。
+4. 在 HA 侧边栏打开「CSERGY 逆变器」。只查看数据无需配对。控制功能需另行授权。
+
+已使用 HA Core 2026.12.2 和模拟面板进行测试，截图为模拟数据。尚未在真实逆变器上验证控制功能。提交问题时请隐去控制密码、IP 等隐私信息。
+
+## 没有发现设备时
+
+- 面板页面显示 IP 后才会广播。检查 HA 主机和面板是否位于同一可信 IPv4 子网，路由器是否启用了访客隔离。HA 需能接收局域网 UDP 39502，面板需能接收 UDP 502。无需向公网开放端口。
+- 虚拟机建议使用桥接到面板所在局域网的网卡。虚拟机 NAT 或 Docker 桥接网络可能收不到广播。如果能访问面板 IP，可再次选择「添加集成 → CSERGY」，输入面板的局域网 IPv4 地址。此入口也适用于保留原只读接口的 0.6.75–0.6.78。旧版缺少稳定标识，建议在路由器保留 IP。旧版手动添加时，逆变器须在线。
+- 如果提示端口占用，请检查是否已在同一台主机启动了另一个监听 UDP 39502 的服务。若 HA 未显示集成，先核对目录结构，重启后刷新浏览器。
+- 关闭面板上的开关会停止广播和读取响应。HA 保留设备和历史记录，读数会在轮询超时后显示不可用。
+
+## 读数与隐私
+
+每 30 秒通过 Modbus UDP 读取运行状态码、市电电压、市电频率、市电功率、输出电压、负载功率、电池电压、电池电流、电池电量、光伏总功率。市电功率正值代表取电，负值代表送电。电池电流正值代表放电，负值代表充电。数据取自逆变器侧缓存，电池电量可能与面板优先显示的直连 BMS 值不同。过期或缺失的读数会显示不可用。
+
+开启后，面板联网时立即广播 16 字节的发现消息，之后约每 15 秒广播一次。消息仅含协议标记、版本和稳定设备标识。集成会向发送地址回读标识，确认后再创建设备。地址变化时按标识更新原有记录。六位识别码供用户核对，不能用作访问密码。普通运行数据的局域网读取未加密，也不需要配对，请仅在可信网络启用。参数读取、控制指令与回执使用独立的密钥和随机数进行认证。普通 Modbus 写入仍被拒绝。

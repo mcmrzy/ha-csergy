@@ -1,0 +1,66 @@
+{
+  "title": "CSERGY",
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Enable local discovery",
+        "description": "Enable Home Assistant in the panel’s auxiliary settings and save. Submit once, then open Devices & services. Wait about 15 seconds and confirm the six-character code on the discovered panel."
+      },
+      "confirm": {
+        "title": "Add {name}",
+        "description": "Check that {name} matches the code on the panel at {host}. Open CSERGY Inverter in the sidebar to see power flow and readings, updated every 30 seconds."
+      },
+      "manual": {
+        "title": "Add by IP address",
+        "description": "Discovery is already enabled. If the panel hasn’t appeared, enter the IPv4 address shown on the panel.",
+        "data": {
+          "host": "Panel IP address"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not read the panel. Check the Home Assistant switch, local network and UDP port 502.",
+      "invalid_host": "Enter a local IPv4 address."
+    },
+    "abort": {
+      "already_configured": "Already configured.",
+      "identity_changed": "Panel identity changed. Wait for a new discovery.",
+      "already_in_progress": "Finish the existing setup first."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "mode": {
+        "name": "Operating mode code"
+      },
+      "grid_voltage": {
+        "name": "Grid voltage"
+      },
+      "grid_frequency": {
+        "name": "Grid frequency"
+      },
+      "grid_power": {
+        "name": "Grid power"
+      },
+      "output_voltage": {
+        "name": "Output voltage"
+      },
+      "load_power": {
+        "name": "Load power"
+      },
+      "battery_voltage": {
+        "name": "Battery voltage"
+      },
+      "battery_current": {
+        "name": "Battery current"
+      },
+      "battery_soc": {
+        "name": "Battery charge"
+      },
+      "pv_power": {
+        "name": "Solar power"
+      }
+    }
+  }
+}

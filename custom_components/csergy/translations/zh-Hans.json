@@ -1,0 +1,66 @@
+{
+  "title": "CSERGY",
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "开启局域网自动发现",
+        "description": "在面板的「辅助设置 → Home Assistant」中选择开启并确认保存。提交后，请返回「设备与服务」，等待约 15 秒，在「已发现」中核对六位识别码并添加面板。只需启用一次。"
+      },
+      "confirm": {
+        "title": "添加 {name}",
+        "description": "请核对面板上的识别码是否与 {name} 一致。地址为 {host}。添加后，在侧边栏打开「CSERGY 逆变器」，查看能量流与运行数据，每 30 秒刷新。"
+      },
+      "manual": {
+        "title": "通过 IP 添加面板",
+        "description": "自动发现已经启用。如果面板未出现在「已发现」中，可填写面板显示的 IPv4 地址。",
+        "data": {
+          "host": "面板 IP 地址"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "无法读取面板。请确认已开启 Home Assistant，设备位于同一局域网且 UDP 502 可用。",
+      "invalid_host": "请输入局域网 IPv4 地址。"
+    },
+    "abort": {
+      "already_configured": "此设备已添加。",
+      "identity_changed": "设备识别码已变化，请重新发现面板。",
+      "already_in_progress": "请完成已有的添加流程。"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "mode": {
+        "name": "运行状态码"
+      },
+      "grid_voltage": {
+        "name": "市电电压"
+      },
+      "grid_frequency": {
+        "name": "市电频率"
+      },
+      "grid_power": {
+        "name": "市电功率"
+      },
+      "output_voltage": {
+        "name": "输出电压"
+      },
+      "load_power": {
+        "name": "负载功率"
+      },
+      "battery_voltage": {
+        "name": "电池电压"
+      },
+      "battery_current": {
+        "name": "电池电流"
+      },
+      "battery_soc": {
+        "name": "电池电量"
+      },
+      "pv_power": {
+        "name": "光伏总功率"
+      }
+    }
+  }
+}
