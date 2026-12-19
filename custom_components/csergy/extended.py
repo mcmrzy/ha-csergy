@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Version 2 panel data. Settings, commands and receipts are authenticated."""
 import asyncio
 import hmac

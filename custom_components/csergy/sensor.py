@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """One read-only sensor group for each inverter panel."""
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.helpers.device_registry import DeviceInfo

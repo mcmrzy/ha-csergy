@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Local HA panel. Group by registry device, never by a name or IP.
 const PRODUCT = "/csergy-static/inverter.png";
 // Same order as panel_catalog.c. The panel supplies all permitted raw values.

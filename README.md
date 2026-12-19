@@ -108,3 +108,9 @@ Tested with Home Assistant Core 2026.12.2 and a simulated panel. The screenshots
 每 30 秒通过 Modbus UDP 读取运行状态码、市电电压、市电频率、市电功率、输出电压、负载功率、电池电压、电池电流、电池电量、光伏总功率。市电功率正值代表取电，负值代表送电。电池电流正值代表放电，负值代表充电。数据取自逆变器侧缓存，电池电量可能与面板优先显示的直连 BMS 值不同。过期或缺失的读数会显示不可用。
 
 开启后，面板联网时立即广播 16 字节的发现消息，之后约每 15 秒广播一次。消息仅含协议标记、版本和稳定设备标识。集成会向发送地址回读标识，确认后再创建设备。地址变化时按标识更新原有记录。六位识别码供用户核对，不能用作访问密码。普通运行数据的局域网读取未加密，也不需要配对，请仅在可信网络启用。参数读取、控制指令与回执使用独立的密钥和随机数进行认证。普通 Modbus 写入仍被拒绝。
+
+## License / 许可证
+
+The Home Assistant integration code is licensed under the [GNU General Public License, version 3 only](https://github.com/mcmrzy/ha-csergy/blob/main/LICENSE) (SPDX `GPL-3.0-only`). The license applies to the integration code, including its Python and JavaScript files. CSERGY names, trademarks, logos and product artwork are separate from the code grant. This repository contains no inverter or panel firmware.
+
+Home Assistant 集成代码采用 GNU GPL 第 3 版（仅限第 3 版）。此授权不涵盖 CSERGY 商标、Logo 及产品图。仓库不包含逆变器或面板固件。

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """One-time listener setup, verified discoveries, and manual IP fallback."""
 try:
     import probatio as vol

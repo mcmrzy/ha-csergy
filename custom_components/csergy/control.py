@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Admin-only, device-bound commands from the local HA frontend."""
 import asyncio
 

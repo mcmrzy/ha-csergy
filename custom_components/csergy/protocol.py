@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """CSERGY local UDP protocol. No HA dependency, polling or write operations here."""
 import asyncio
 import ipaddress

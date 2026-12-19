@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Local CSERGY discovery listener and inverter panel entries."""
 import asyncio
 from datetime import timedelta
