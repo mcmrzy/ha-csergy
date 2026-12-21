@@ -12,10 +12,11 @@ from homeassistant.core import callback
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
 from homeassistant.const import Platform
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, LISTENER, POLL_SECONDS
+from .const import DOMAIN, LISTENER, POLL_SECONDS, panel_title
+from .pairing import panel_info
 from .control import control
 from .extended import details
 from .protocol import DISCOVERY_PORT, PORT, Panel, ProtocolError, local_host, panel_id
@@ -47,7 +48,7 @@ async def _attach_overview(hass, entry):
             sidebar_title="CSERGY 逆变器" if hass.config.language.startswith("zh")
             else "CSERGY Inverter",
             sidebar_icon="mdi:solar-power-variant",
-            module_url=f"{MODULE}?v=1.3.1",
+            module_url=f"{MODULE}?v=1.4.0",
         )
     active.add(entry.entry_id)
 
@@ -132,6 +133,24 @@ async def async_setup_entry(hass, entry):
         entry.runtime_data = transport
         return True
 
+    def sync_identity(uid, sn, model):
+        # Preserve entry titles edited in HA and device name_by_user.
+        old = entry.data.get("auto_title", panel_title(uid))
+        if not model and entry.data.get("serial_number") == sn:
+            model = entry.data.get("model")
+        title = f"CSERGY {model or 'CS-MB-PANEL'} {sn}"
+        if title == old:
+            return
+        name = title if entry.title == old else entry.title
+        hass.config_entries.async_update_entry(entry, title=name, data={
+            **entry.data, "model": model or "CS-MB-PANEL", "serial_number": sn,
+            "auto_title": title,
+        })
+        registry = dr.async_get(hass)
+        if device := registry.async_get_device(identifiers={(DOMAIN, uid)}):
+            registry.async_update_device(device.id, name=name, model=entry.data["model"],
+                                         serial_number=sn)
+
     async def update():
         try:
             async with asyncio.timeout(12):
@@ -145,6 +164,18 @@ async def async_setup_entry(hass, entry):
                             extra = None
                         if extra:
                             extra["paired"] = bool(entry.data.get("password"))
+                            if extra["pin_supported"]:
+                                extra["paired"] = False
+                                try:
+                                    sn, model, wait, valid = await panel_info(
+                                        panel, uid, entry.data.get("password"))
+                                except (OSError, ProtocolError, ValueError):
+                                    pass  # Preserve telemetry if metadata was lost.
+                                else:
+                                    extra["paired"] = valid and extra["enabled"]
+                                    extra["lock_seconds"] = wait
+                                    if not entry.data.get("password") or valid or not extra["enabled"]:
+                                        sync_identity(uid, sn, model)
                             data["extended"] = extra
                     return data
         except (OSError, ProtocolError) as err:

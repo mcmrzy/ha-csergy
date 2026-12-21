@@ -33,7 +33,8 @@ class Reading(CoordinatorEntity, SensorEntity):
         self._attr_translation_key = key
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, identity)}, manufacturer="CSERGY",
-            name=entry.title, model="CS-MB-PANEL",
+            name=entry.title, model=entry.data.get("model", "CS-MB-PANEL"),
+            serial_number=entry.data.get("serial_number"),
             configuration_url=f"homeassistant://csergy/{entry.entry_id}",
         )
         if key == "mode":

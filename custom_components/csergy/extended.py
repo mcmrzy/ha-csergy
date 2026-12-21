@@ -15,7 +15,7 @@ async def exchange(panel, function, payload, reply, timeout=1.5):
     async with asyncio.timeout(timeout):
         await loop.sock_sendall(panel.sock, frame)
         while True:
-            packet = await loop.sock_recv(panel.sock, 256)
+            packet = await loop.sock_recv(panel.sock, 512)
             if packet[:2] != txn:
                 continue
             if len(packet) < 8 or packet[2:7] != struct.pack(">HHB", 0, len(packet) - 6, 1):
@@ -42,6 +42,7 @@ async def details(panel, identity):
         "protocol": ("BBJ", "CSERGY", "JBD A14", "Pylon")[w[1]],
         "online": bool(flags & 1),
         "enabled": bool(flags & 256),
+        "pin_supported": bool(flags & 2048),
         "settings": bool(flags & 1024),
         "is_3ku": bool(flags & 512),
         "priority": {2: 0, 4: 1, 3: 2}.get(w[15]),

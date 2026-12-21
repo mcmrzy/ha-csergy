@@ -142,6 +142,7 @@ header,.identity,.top,nav,.head,.row,.summary,h2,h3,.actions,.label{display:flex
 header,.head,.row,.summary{justify-content:space-between}header{margin-bottom:22px;flex-wrap:wrap}
 h1,h2,h3,p{margin:0}h1{font-size:22px;font-weight:600}h2{font-size:17px;font-weight:550}h3{font-size:15px;font-weight:550}
 .logo{width:36px;height:auto}.day,:host([light]) .night{display:none}:host([light]) .day{display:block}.menu{display:none;font-size:22px}:host([narrow]) .menu{display:block}
+.lock-wait:empty{display:none}.auth .actions input{flex:1 1 126px;min-width:0;font:15px system-ui}.auth .actions input::placeholder{color:var(--detail)}.auth .actions button:not(:disabled){color:var(--mint);border-color:var(--mint)}.auth .result{margin:10px 0 0;padding:9px 12px;font-size:13px}.top .single{max-width:320px;white-space:normal;overflow-wrap:anywhere;text-align:right}
 select,.single,input{padding:9px 13px;border:1px solid var(--line);border-radius:5px;background:var(--surface);font-size:14px;max-width:260px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 nav{gap:0;border-block:1px solid var(--line)}nav button{padding:12px 26px;position:relative;color:var(--detail)}
 nav button[aria-pressed=true]{color:var(--mint);background:var(--selected);font-weight:550}
@@ -222,7 +223,7 @@ h3{margin-bottom:6px}h2 svg,h3 svg,.label svg{width:22px;height:21px;flex-shrink
 }
 @container (max-width:540px){
   main{padding:16px 14px 24px}h1{font-size:17px}.logo{width:30px}header{gap:6px;margin-bottom:16px}.identity{gap:7px}
-  h2{font-size:16px}.top select,.single{max-width:123px;padding:7px 8px;font-size:13px}
+  h2{font-size:16px}.top select,.top .single{max-width:165px;padding:7px 8px;font-size:13px}
   nav button{flex:1;padding:11px 2px;font-size:14px}.cells{gap:0 13px}.cells>div{padding:11px 0}
   .graph{gap:6px}.plot{gap:1px}.bar small{font-size:10px}.cells b{font-size:15px}.cells small{font-size:11px}.actions button{padding:9px 12px}.plot{height:140px}
   .modes{grid-template-columns:1fr;gap:6px}.modes button{text-align:left}
@@ -230,7 +231,7 @@ h3{margin-bottom:6px}h2 svg,h3 svg,.label svg{width:22px;height:21px;flex-shrink
   .core span{padding:3px 8px}.node{width:23%}.core{width:20%}.wire-label{font-size:12px}.map{min-height:370px}
 }
 @container (max-width:370px){
-  .logo{width:23px}.top select,.single{max-width:100px}.identity{gap:5px}h1{font-size:16px}
+  .logo{width:23px}.top select,.top .single{max-width:132px}.identity{gap:5px}h1{font-size:16px}
   .cells{grid-template-columns:repeat(3,minmax(0,1fr))}.wire-label{font-size:11px}.caption{font-size:12px}
 }
 `;
@@ -392,10 +393,10 @@ class CsergyInverter extends HTMLElement {
     const msg = {type:"csergy/control", device_id, entity_id, action};
     if (action === -1) {
       const input = this.shadowRoot.querySelector('input[type="password"]');
-      msg.password = input.value.replace(/\s/g,"");
+      msg.pin = input.value.trim();
       input.value = "";
-      if (!/^[0-9a-f]{32}$/i.test(msg.password)) {
-        this.results.set(device_id,"pair_failed");
+      if (!/^[0-9]{6}$/.test(msg.pin)) {
+        this.results.set(device_id,"pin_format");
         this.render();
         return;
       }
@@ -455,7 +456,14 @@ class CsergyInverter extends HTMLElement {
     this._hass = hass;
     this.render();
   }
+  disconnectedCallback() {
+    clearInterval(this.pinTimer);
+    const input=this.shadowRoot.querySelector('input[type="password"]');
+    if (input) input.value="";
+  }
+  connectedCallback() { if (this._hass) this.render(); }
   render() {
+    clearInterval(this.pinTimer);
     const h = this._hass;
     if (!h) return;
     const lang = h.language?.startsWith("zh") ? 0 : 1;
@@ -497,6 +505,7 @@ class CsergyInverter extends HTMLElement {
         const single = document.createElement("span");
         single.className = "single";
         single.textContent = choices.options[0].text;
+        single.title = single.textContent;
         top.append(single);
       } else top.append(choices);
     }
@@ -566,11 +575,19 @@ class CsergyInverter extends HTMLElement {
       const modes = [t("市电优先","Grid first"), x.is_3ku ? t("光伏优先","Solar first") : t("光伏 → 市电 → 电池","Solar → Grid → Battery"),t("光伏 → 电池 → 市电","Solar → Battery → Grid")];
       const btn = (a,label,chosen=false) => `<button data-action="${a}" class="${chosen?"chosen":a===1?"stop":""}" ${!can(a)||chosen?"disabled":""}>${label}</button>`;
       const currents = Array.from({length:17},(_,i)=>i+5).filter(a=>x.allowed & (1<<a));
-      const result = this.pending === key ? "pending" : this.results.get(key);
+      let result = this.pending === key ? "pending" : this.results.get(key);
+      if ((result==="paired" && !x.paired) || (result==="pin_locked" && !x.lock_seconds)) result=null;
+      const pairResult = ["paired","pin_format","pin_wrong","pin_locked","pair_busy","pair_failed","upgrade_required"].includes(result);
       const labels = {
         changed:t("设备状态或可选值已变化，操作未下发。请重新读取。","State or allowed values changed. Nothing sent. Read again."),
         pending:t("正在等待设备响应，请勿重复操作。","Waiting for the device. Do not repeat."),
-        paired:t("已验证控制密码。","Control key verified."), pair_failed:t("配对失败，请检查面板上的 32 位控制密码。","Pairing failed. Check the 32-digit panel key."),
+        paired:t("设备 PIN 验证成功，已授权控制。","Device PIN verified. Control authorized."),
+        pin_format:t("请输入 6 位数字设备 PIN，保留开头的 0。","Enter all 6 PIN digits, including leading zeros."),
+        pin_wrong:t("设备 PIN 不正确，请核对后重试。","Incorrect device PIN. Check and try again."),
+        pin_locked:t("连续输错 5 次，配对已暂时锁定。","Pairing temporarily locked after 5 incorrect attempts."),
+        pair_busy:t("面板正在配对，请稍后再试。","Pairing busy. Try again shortly."),
+        upgrade_required:t("请先更新面板固件至 0.6.88 或更高版本。","Update panel firmware to 0.6.88 or later."),
+        pair_failed:t("配对未确认，请检查面板连接后重试。","Pairing not confirmed. Check the panel connection and try again."),
         rejected:t("设备未允许此操作。","Operation not permitted."), busy:t("有操作正在执行。","Command in progress."),
         confirmed:t("设备回读已确认。","Verified by device readback."), accepted:t("协议已应答，未独立回读。请在设备上核实。","Acknowledged only. Check the device for actual state."),
         mismatch:t("回读未确认目标值，请检查设备。","Readback did not confirm the target. Check the device."),
@@ -588,16 +605,18 @@ class CsergyInverter extends HTMLElement {
         <div class="catalog">${groupButtons}</div>
         <div class="auth"><h2>${svg("lock")}${t("控制授权","Control access")}</h2>
         <p>${!admin?t("仅 HA 管理员可以配对和操作。","Only HA admins can pair or control.") :
-          !x.enabled?t("当前只读。请在面板 Home Assistant 页面按上键，确认后将两行控制密码依次输入。","Read only. Press Up and confirm on the panel’s Home Assistant page for a control key.") :
-          x.paired?t("已配对。要撤销授权，请在面板按下键并确认。","Key saved. Press Down and confirm on the panel to revoke access.") :
-          t("在面板 Home Assistant 页面按上键并确认，将两行密码依次输入。","Press Up and confirm on the panel’s Home Assistant page. Enter both key lines in order.")}</p>
-        ${admin ? `<details ${!x.paired || !x.enabled || draft?"open":""}><summary>${x.paired && x.enabled?t("重新配对","Pair again"):t("配对控制","Pair controls")}</summary>
-          <div class="actions"><input type="password" aria-label="${t("控制密码","Control key")}" autocomplete="off" spellcheck="false" placeholder="${t("32 位控制密码","32 hex digits")}" maxlength="48">
-          <button data-action="-1" ${this.pending?"disabled":""}>${t("验证并配对","Verify and pair")}</button></div></details>` : ""}
+          x.paired && x.enabled?t("已授权。可在面板 Home Assistant 页面按下键并确认撤销。","Authorized. Press Down and confirm on the panel to revoke access.") :
+          !x.pin_supported?labels.upgrade_required :
+          t("当前只读。输入设备的 6 位 PIN 即可授权控制。","Read only. Enter the 6-digit device PIN to authorize control.")}</p>
+        ${admin && x.pin_supported ? `<details ${!x.paired || !x.enabled || draft?"open":""}><summary>${x.paired && x.enabled?t("重新授权","Pair again"):t("使用设备 PIN","Use device PIN")}</summary>
+          <div class="actions"><input type="password" aria-label="${t("设备 PIN","Device PIN")}" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" spellcheck="false" placeholder="${t("6 位设备 PIN","6-digit device PIN")}" maxlength="6">
+          <button data-action="-1" ${this.pending?"disabled":""}>${t("验证并授权","Authorize")}</button></div>
+          <p class="lock-wait"></p></details>` : ""}
+        ${pairResult && admin && !x.lock_seconds ? `<div role="status" class="result ${result==="paired"?"good":"warn"}">${labels[result]}</div>` : ""}
         <div class="group">${row(t("BMS 允许充电","BMS charge limit"),unit(x.limit,"A"))}
         ${row(t("电池管理系统","Battery management"),t("只读","Read only"))}</div>
         <p>${t("可选电流取决于机型和 BMS 充电上限。","Available charge settings depend on model and BMS limits. Missing data, protection or a busy device may block controls.")}</p></div></section>
-        <section class="options">${picker}${result ? `<div role="status" class="result ${["confirmed","paired"].includes(result)?"good":"warn"}">${labels[result] || labels.uncertain}</div>` : ""}
+        <section class="options">${picker}${result && !pairResult ? `<div role="status" class="result ${["confirmed","paired"].includes(result)?"good":"warn"}">${labels[result] || labels.uncertain}</div>` : ""}
           <h2>${GROUPS[this.group][lang]}</h2>${linkNote}
           ${this.group ? this.settingRows(x,ready,lang,t) : `<div class="ctrl">${row(t("交流输出","AC output"),x.power===1?t("已开启","On"):x.power===0?t("已关闭","Off"):"—","power")}
           <div class="actions">${btn(0,t("开机","Power on"),x.power===1)}${btn(1,t("关机","Power off"),x.power===0)}</div></div>
@@ -609,7 +628,26 @@ class CsergyInverter extends HTMLElement {
           <button data-action="charge" disabled>${t("应用电流","Apply current")}</button></div>
           ${x.charge==null?`<p>${t("暂无独立设定值回读。","No independent setpoint readback.")}</p>`:""}</div>`}</section>`;
       const input = root.querySelector('input[type="password"]');
-      if (input && draft) { input.value = draft; input.focus(); }
+      if (input) input.onkeydown = e => {
+        if (e.key==="Enter" && !e.isComposing) root.querySelector('[data-action="-1"]').click();
+      };
+      if (input && draft && !x.lock_seconds) { input.value = draft; input.focus(); }
+      if (input && x.lock_seconds) {
+        const until = Date.parse(state.last_updated || state.last_changed) + 1000 * x.lock_seconds;
+        const tick = () => {
+          const left = Math.max(0,Math.ceil((until-Date.now())/1000)) || 0;
+          input.disabled = Boolean(left);
+          root.querySelector('[data-action="-1"]').disabled = Boolean(left || this.pending);
+          root.querySelector(".lock-wait").textContent = left ?
+            t("配对已锁定，剩余 ","Pairing locked for ") + Math.floor(left/60) + ":" + String(left%60).padStart(2,"0") : "";
+          if (!left) {
+            clearInterval(this.pinTimer);
+            if (this.results.get(key)==="pin_locked") this.results.delete(key);
+          }
+        };
+        this.pinTimer = setInterval(tick,1000);
+        tick();
+      }
       const select = root.querySelector(".amps");
       if (select) select.onchange = () => { root.querySelector('[data-action="charge"]').disabled = !select.value || !can(Number(select.value)); };
       return;

@@ -12,8 +12,9 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
-from .extended import ADDRESSES, challenge, execute, execute_setting, read_setting
+from .extended import ADDRESSES, execute, execute_setting, read_setting
 from .protocol import Panel, ProtocolError
+from .pairing import PairError, pair_pin
 
 
 @websocket_api.websocket_command({
@@ -21,7 +22,7 @@ from .protocol import Panel, ProtocolError
     vol.Required("entity_id"): str,
     vol.Required("device_id"): str,
     vol.Required("action"): int,
-    vol.Optional("password"): str,
+    vol.Optional("pin"): str,
     vol.Optional("index"): int,
     vol.Optional("value"): int,
     vol.Optional("original"): int,
@@ -57,11 +58,15 @@ async def control(hass, connection, msg):
     async with coordinator.control_lock:
         result = "uncertain"
         try:
-            password = msg.get("password") if action == -1 else entry.data.get("password")
-            if not password or len(password) != 32:
-                raise ValueError
-            key = bytes.fromhex(password)
             async with Panel(entry.data["host"]) as panel:
+                if action == -1:
+                    if not (coordinator.data.get("extended") or {}).get("pin_supported"):
+                        raise PairError("upgrade_required")
+                    key = await pair_pin(panel, uid, msg.get("pin"))
+                else:
+                    key = bytes.fromhex(entry.data["password"])
+                    if len(key) != 16:
+                        raise ValueError
                 if action == -2:
                     item = await read_setting(panel, uid, key, msg["index"])
                     connection.send_result(msg["id"], {"status": "ok", "setting": item})
@@ -69,11 +74,12 @@ async def control(hass, connection, msg):
                 if action == 22:
                     result = await execute_setting(panel, uid, key, msg)
                 elif action == -1:
-                    await challenge(panel, uid, key)
-                    hass.config_entries.async_update_entry(entry, data={**entry.data, "password": password})
+                    hass.config_entries.async_update_entry(entry, data={**entry.data, "password": key.hex()})
                     result = "paired"
                 else:
                     result = await execute(panel, uid, key, action)
+        except PairError as err:
+            result = err.status
         except (OSError, ValueError, ProtocolError, TimeoutError):
             if action == -2:
                 connection.send_result(msg["id"], {"status": "read_failed"})

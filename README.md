@@ -25,7 +25,7 @@ Use a trusted IPv4 LAN. Broadcast discovery uses UDP 39502 and panel reads use U
 
 ## Optional controls
 
-Monitoring does not need a key. Only administrators can pair and control. Press Up and confirm on the panel's Home Assistant screen to display a key. Enter both lines in order under **Settings → Control access** on the inverter page. To revoke access, press Down and confirm on the physical panel. Protect the panel, Home Assistant configuration and backups. Use HTTPS for Home Assistant.
+Monitoring requires no pairing. With unified firmware 0.6.88 or later, HA administrators enter the six-digit device PIN under **Settings → Control access**. Five consecutive incorrect PINs lock new pairings for ten minutes. Pairing replaces the previous controller. Press Down and confirm on the panel to revoke access. Use HTTPS for HA and protect its configuration and backups.
 
 The settings catalog covers 54 inverter parameters in eight groups. Battery monitoring is read-only. BMS link settings change the inverter's communication parameters. Verify the connected loads, battery specifications and operating conditions before changing settings. Switching off AC output can interrupt power. Acknowledgement alone does not confirm the new state. If the result is uncertain, check the device before trying again.
 
@@ -51,12 +51,12 @@ Tested with Home Assistant Core 2026.12.2 and a simulated panel. The screenshots
 
 ## 首次授权控制
 
-仅查看数据无需配对。控制仅限 HA 管理员。请在可信局域网使用，并通过 HTTPS 访问 HA。请保护 HA 配置、备份和面板，控制密码会保存在面板和 HA 配置条目中。六位识别码仅用于核对设备。
+仅查看数据无需配对。控制仅限 HA 管理员。请在可信局域网使用，并通过 HTTPS 访问 HA。集成 1.4.0 配合统一版固件 0.6.88 起支持设备 PIN。旧版已有授权可以继续使用，新配对请先升级面板。
 
-1. 在面板「辅助设置 → Home Assistant」开启服务，等到出现 IP。按上键，按确认，查看两行各 16 位的控制密码。密码显示约 60 秒。需要再次查看时可重复此步骤。
-2. 在 HA 侧边栏「CSERGY 逆变器」选中同一台机器，进入「逆变器设置」，按顺序输入两行密码，点「验证并配对」。密码不会作为实体属性显示。
+1. 在面板「辅助设置 → Home Assistant」开启服务，等到出现 IP。发现时先显示六位识别码，读到型号和面板 SN 后自动更新默认名称。已自定义的名称保留。
+2. 在 HA 侧边栏「CSERGY 逆变器」选中设备，进入「逆变器设置 → 控制授权」，输入设备原有的 6 位数字 PIN，点「验证并授权」。保留开头的 0。无需按上键。连续输错 5 次后，面板暂停新配对 10 分钟，读取和已授权的控制不受影响。重新授权会替换原控制端。
 3. 点击开机、关机或工作模式，或者选电流档位后点「应用电流」。确认框会显示设备和目标操作。关机可能中断负载供电。请先确认现场允许操作。
-4. 撤销时，在面板同一页面按下键再确认删除控制密码。下次生成的是新密码，在 HA 里点「重新配对」。单独关闭 HA 服务会停用网络接口，保留密码。转交设备前请先删除密码。
+4. 撤销时，在面板 Home Assistant 页面按下键并确认。撤销会删除当前控制密钥，知道设备 PIN 的人仍可重新配对。要停止局域网访问，请关闭该服务。关闭服务会保留已配对密钥。请保护设备 PIN、HA 配置和备份。
 
 **开关机**控制逆变器交流输出，按输出电压变化和稳定采样确认。**工作模式**对应输出优先级，选项按机型显示。**充电电流**对应逆变器最大总充电电流，和电池实时电流、仅市电充电电流是不同的量。只提供机型允许且不超过 BMS 授权上限的档位。没有新鲜的充电许可、限流或告警数据，或电池报告告警和保护时，充电调节不可用。
 
@@ -94,7 +94,7 @@ Tested with Home Assistant Core 2026.12.2 and a simulated panel. The screenshots
 3. 打开 HA「设置 → 设备与服务」，等待约 15 秒。在「已发现」中核对识别码和 IP，确认添加。第二台面板只需重复步骤 1 和 3。
 4. 在 HA 侧边栏打开「CSERGY 逆变器」。只查看数据无需配对。控制功能需另行授权。
 
-已使用 HA Core 2026.12.2 和模拟面板进行测试，截图为模拟数据。尚未在真实逆变器上验证控制功能。提交问题时请隐去控制密码、IP 等隐私信息。
+已使用 HA Core 2026.12.2 和模拟面板进行测试，截图为模拟数据。尚未在真实逆变器上验证控制功能。提交问题时请隐去设备 PIN、控制密钥、IP 等隐私信息。
 
 ## 没有发现设备时
 
@@ -107,10 +107,10 @@ Tested with Home Assistant Core 2026.12.2 and a simulated panel. The screenshots
 
 每 30 秒通过 Modbus UDP 读取运行状态码、市电电压、市电频率、市电功率、输出电压、负载功率、电池电压、电池电流、电池电量、光伏总功率。市电功率正值代表取电，负值代表送电。电池电流正值代表放电，负值代表充电。数据取自逆变器侧缓存，电池电量可能与面板优先显示的直连 BMS 值不同。过期或缺失的读数会显示不可用。
 
-开启后，面板联网时立即广播 16 字节的发现消息，之后约每 15 秒广播一次。消息仅含协议标记、版本和稳定设备标识。集成会向发送地址回读标识，确认后再创建设备。地址变化时按标识更新原有记录。六位识别码供用户核对，不能用作访问密码。普通运行数据的局域网读取未加密，也不需要配对，请仅在可信网络启用。参数读取、控制指令与回执使用独立的密钥和随机数进行认证。普通 Modbus 写入仍被拒绝。
+开启后，面板联网时立即广播 16 字节的发现消息，之后约每 15 秒广播一次。消息仅含协议标记、版本和稳定设备标识。集成会向发送地址回读标识，确认后再创建设备。地址变化时按标识更新原有记录。六位识别码供用户核对，不能用作访问密码。型号和面板 SN 通过单独的局域网请求读取。设备 PIN 通过 SRP-6a 验证，HA 保存独立控制密钥。普通运行数据的局域网读取未加密，也不需要配对，请仅在可信网络启用。参数读取、控制指令与回执使用独立的密钥和随机数进行认证。普通 Modbus 写入仍被拒绝。
 
 ## License / 许可证
 
-The Home Assistant integration code is licensed under the [GNU General Public License, version 3 only](https://github.com/mcmrzy/ha-csergy/blob/main/LICENSE) (SPDX `GPL-3.0-only`). The license applies to the integration code, including its Python and JavaScript files. CSERGY names, trademarks, logos and product artwork are separate from the code grant. This repository contains no inverter or panel firmware.
+The Home Assistant integration code is licensed under the [GNU General Public License, version 3 only](https://github.com/mcmrzy/ha-csergy/blob/main/LICENSE) (SPDX `GPL-3.0-only`). The bundled SRP client in [\_esp\_srp.py](custom_components/csergy/_esp_srp.py) is adapted from Espressif ESP-IDF v5.5.4 and retains its [Apache 2.0 license](custom_components/csergy/LICENSE.esp-idf). CSERGY names, trademarks, logos and product artwork are separate from the code grant. This repository contains no inverter or panel firmware.
 
-Home Assistant 集成代码采用 GNU GPL 第 3 版（仅限第 3 版）。此授权不涵盖 CSERGY 商标、Logo 及产品图。仓库不包含逆变器或面板固件。
+Home Assistant 集成代码采用 GNU GPL 第 3 版（仅限第 3 版）。其中 SRP 客户端沿用乐鑫的 Apache 2.0 许可证。此授权不涵盖 CSERGY 商标、Logo 及产品图。仓库不包含逆变器或面板固件。
