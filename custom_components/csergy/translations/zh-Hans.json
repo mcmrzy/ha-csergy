@@ -60,6 +60,27 @@
       },
       "pv_power": {
         "name": "光伏总功率"
+      },
+      "battery_power": {
+        "name": "电池功率"
+      },
+      "pv_energy": {
+        "name": "光伏累计发电量"
+      },
+      "grid_import_energy": {
+        "name": "市电累计取电量（A 相）"
+      },
+      "grid_export_energy": {
+        "name": "市电累计馈网电量（A 相）"
+      },
+      "load_energy": {
+        "name": "累计输出电量（A 相）"
+      },
+      "battery_charge_energy": {
+        "name": "并机系统累计充电量"
+      },
+      "battery_discharge_energy": {
+        "name": "并机系统累计放电量"
       }
     }
   }

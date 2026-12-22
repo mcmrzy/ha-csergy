@@ -22,7 +22,19 @@ READINGS = (
     ("battery_current", 129, True, 10),
     ("battery_soc", 132, False, 10),
     ("pv_power", 160, False, 1),
+    ("battery_power", 0x85, True, 1),
 )
+
+
+# Register, words, raw units per kWh. Read each high/low pair atomically.
+ENERGY = {
+    "pv_energy": (0x009D, 1, 10),
+    "grid_import_energy": (0x01C5, 2, 100),
+    "grid_export_energy": (0x01BD, 2, 100),
+    "load_energy": (0x0227, 2, 100),
+    "battery_charge_energy": (0x04A6, 1, 1),
+    "battery_discharge_energy": (0x04AA, 1, 1),
+}
 
 
 def panel_id(data):
@@ -106,6 +118,12 @@ class Panel:
         for key, address, signed, divisor in READINGS:
             try:
                 data = await self.read(address)
+            except TimeoutError:
+                if key != "battery_power":
+                    raise
+                # Older panels may ignore this optional register.
+                values[key] = None
+                continue
             except ModbusError as err:
                 if err.code not in (2, 11):
                     raise
@@ -114,4 +132,28 @@ class Panel:
                 continue
             value = int.from_bytes(data, "big", signed=signed)
             values[key] = value if divisor == 1 else value / divisor
+        # Some models return an unsigned magnitude even while charging.
+        # As on the panel, use the current for direction. Without a model
+        # and a coherent timestamp, do not guess the sign at zero current.
+        watts = values["battery_power"]
+        amps = values["battery_current"]
+        if watts is not None:
+            if amps is None or (not amps and watts):
+                values["battery_power"] = None
+            else:
+                values["battery_power"] = -abs(watts) if amps < 0 else abs(watts)
+        # Older panels reject 009D. A missing field must not affect live power
+        # or introduce zeros into long-term statistics. Bound extra UDP time.
+        try:
+            async with asyncio.timeout(2.5):
+                for key, (address, count, divisor) in ENERGY.items():
+                    try:
+                        data = await self.read(address, count)
+                    except ModbusError as err:
+                        if err.code == 2 and key == "pv_energy":
+                            break
+                        continue
+                    values[key] = int.from_bytes(data, "big") / divisor
+        except (TimeoutError, ProtocolError):
+            pass
         return values

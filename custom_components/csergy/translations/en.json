@@ -60,6 +60,27 @@
       },
       "pv_power": {
         "name": "Solar power"
+      },
+      "battery_power": {
+        "name": "Battery power"
+      },
+      "pv_energy": {
+        "name": "Total solar production"
+      },
+      "grid_import_energy": {
+        "name": "Grid import energy (phase A)"
+      },
+      "grid_export_energy": {
+        "name": "Grid export energy (phase A)"
+      },
+      "load_energy": {
+        "name": "Output energy (phase A)"
+      },
+      "battery_charge_energy": {
+        "name": "Parallel system battery charge energy"
+      },
+      "battery_discharge_energy": {
+        "name": "Parallel system battery discharge energy"
       }
     }
   }

@@ -48,7 +48,7 @@ async def _attach_overview(hass, entry):
             sidebar_title="CSERGY 逆变器" if hass.config.language.startswith("zh")
             else "CSERGY Inverter",
             sidebar_icon="mdi:solar-power-variant",
-            module_url=f"{MODULE}?v=1.4.0",
+            module_url=f"{MODULE}?v=1.5.0",
         )
     active.add(entry.entry_id)
 

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """One read-only sensor group for each inverter panel."""
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.const import UnitOfEnergy
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .protocol import READINGS
+from .protocol import ENERGY, READINGS
 
 UNITS = {
     "voltage": (SensorDeviceClass.VOLTAGE, "V"),
@@ -17,12 +18,13 @@ UNITS = {
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities(Reading(entry, key) for key, *_ in READINGS)
+    keys = [key for key, *_ in READINGS]
+    async_add_entities(Reading(entry, key) for key in (*keys, *ENERGY))
 
 
 class Reading(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
-    # Retain history and automations without ten automatic overview tiles.
+    # Retain history and automations without automatic overview tiles.
     _attr_entity_registry_visible_default = False
 
     def __init__(self, entry, key):
@@ -39,6 +41,10 @@ class Reading(CoordinatorEntity, SensorEntity):
         )
         if key == "mode":
             self._attr_icon = "mdi:state-machine"
+        elif key in ENERGY:
+            self._attr_device_class = SensorDeviceClass.ENERGY
+            self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+            self._attr_state_class = SensorStateClass.TOTAL_INCREASING
         else:
             self._attr_device_class, self._attr_native_unit_of_measurement = UNITS[key.split("_")[-1]]
             self._attr_state_class = SensorStateClass.MEASUREMENT

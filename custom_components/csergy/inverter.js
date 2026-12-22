@@ -113,6 +113,13 @@ const FIELDS = {
   battery_soc: ["电池电量", "State of charge", "%", 1],
   battery_voltage: ["电池电压", "Battery voltage", "V", 1],
   battery_current: ["电池电流", "Battery current", "A", 1],
+  battery_power: ["电池功率", "Battery power", "W", 0],
+  pv_energy: ["累计发电量", "Total production", "kWh", 1],
+  grid_import_energy: ["累计取电量 · A 相", "Import · A", "kWh", 2],
+  grid_export_energy: ["累计馈网电量 · A 相", "Export · A", "kWh", 2],
+  load_energy: ["累计输出电量 · A 相", "Total output · A", "kWh", 2],
+  battery_charge_energy: ["并机系统累计充电量", "System charge", "kWh", 0],
+  battery_discharge_energy: ["并机系统累计放电量", "System discharge", "kWh", 0],
 };
 const MODES = [
   ["上电","初始化","待机","市电","光伏","电池","发电机","故障","关机","测试","升级"],
@@ -252,6 +259,8 @@ function number(state, key) {
   const unit = state.attributes?.unit_of_measurement;
   const expected = FIELDS[key][2];
   if (!unit || unit === expected) return value;
+  if (expected === "kWh" && unit === "Wh") return value / 1000;
+  if (expected === "kWh" && unit === "MWh") return value * 1000;
   if (unit === "k" + expected) return value * 1000;
   if (unit === "m" + expected) return value / 1000;
   return null;
@@ -655,9 +664,9 @@ class CsergyInverter extends HTMLElement {
     const reading = k => fmt(value(k), FIELDS[k][3]) + (value(k) == null ? "" : " " + FIELDS[k][2]);
     const mode = MODES[lang][value("mode")] ?? t("状态未知","Unknown");
     const pv = value("pv_power"), grid = value("grid_power"), load = value("load_power");
-    const amps = value("battery_current"), volts = value("battery_voltage"), soc = value("battery_soc");
-    const battery = amps == null || volts == null ? null : amps * volts;
-    const valid = Object.keys(FIELDS).filter(k => value(k) != null).length;
+    const amps = value("battery_current"), soc = value("battery_soc");
+    const battery = value("battery_power");
+    const valid = Object.keys(FIELDS).filter(k => !k.endsWith("_energy") && k !== "battery_power" && value(k) != null).length;
     const state = h.connected === false ? t("连接中断","Disconnected") : valid === 0 ? t("无数据","No data") : valid < 10 ? t("部分数据缺失","Partial data") : t("在线","Online");
     const dir = (v,positive,negative) => v == null ? "—" : v > 0 ? positive : v < 0 ? negative : t("空闲","Idle");
     const gridLabel = dir(grid, t("取电","Import"), t("送电","Export"));
@@ -673,7 +682,7 @@ class CsergyInverter extends HTMLElement {
         </button><div class="wire-label" style="left:${left?35:65}%;top:${upper?22:78}%"><span>${first}</span><span>${second}</span></div>`;
     };
     const group = (type,title,keys) => `<div class="group">
-      <h3>${svg(type)}${title}</h3>${keys.map(k =>
+      <h3>${svg(type)}${title}</h3>${keys.filter(k => !k.endsWith("_energy") || value(k) != null).map(k =>
         `<button class="row" data-key="${k}" ${ids[k] ? "" : "disabled"}><span>${FIELDS[k][lang]}</span>
         <b>${k === "mode" ? mode : reading(k)}</b></button>` +
         (k === "battery_soc" && soc != null ? `<div class="meter"><div style="width:${Math.min(100,Math.max(0,soc))}%"></div></div>` : "")).join("")}</div>`;
@@ -696,13 +705,13 @@ class CsergyInverter extends HTMLElement {
         ${node("battery","battery_soc",t("电池","Battery")+" · "+batLabel,soc==null?"—":fmt(soc)+"<small>%</small>",amps,reading("battery_current"),reading("battery_voltage"))}
         <button class="core" data-key="mode"><img alt="CSERGY" src="${PRODUCT}"><span class="${value("mode")===7?"fault":""}">${mode}</span></button>
       </div>
-      <div class="summary"><span>${t("电池功率","Battery power")} ${battery==null?"—":"≈ "+fmt(Math.abs(battery))+" W"}</span><span>${t("每 30 秒刷新","Updates every 30 s")}</span></div>
+      <div class="summary"><span>${t("电池功率","Battery power")} ${battery==null?"—":fmt(Math.abs(battery))+" W"}</span><span>${t("每 30 秒刷新","Updates every 30 s")}</span></div>
     </section><section class="details"><h2>${t("运行数据","Live readings")}</h2>
       <button class="row operating" data-key="mode"><span>${FIELDS.mode[lang]}</span><b>${mode}</b></button>
-      ${group("grid",t("电网","Grid"),["grid_power","grid_voltage","grid_frequency"])}
-      ${group("pv",t("光伏","Solar"),["pv_power"])}
-      ${group("battery",t("电池","Battery"),["battery_soc","battery_voltage","battery_current"])}
-      ${group("load",t("负载","Load"),["load_power","output_voltage"])}
+      ${group("grid",t("电网","Grid"),["grid_power","grid_voltage","grid_frequency","grid_import_energy","grid_export_energy"])}
+      ${group("pv",t("光伏","Solar"),["pv_power","pv_energy"])}
+      ${group("battery",t("电池","Battery"),["battery_soc","battery_voltage","battery_current","battery_charge_energy","battery_discharge_energy"])}
+      ${group("load",t("负载","Load"),["load_power","output_voltage","load_energy"])}
     </section>`;
   }
 }
